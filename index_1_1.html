@@ -147,6 +147,11 @@ body.aconduzir .pe,body.aconduzir #menuGestos{display:none}
 #gps #gpsMapa{width:min(92vw,52dvh);height:min(92vw,52dvh)}
 #gpsLista{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-height:26dvh;overflow:auto;touch-action:pan-y;padding:0 8px}
 #gpsLista button{background:#2a2140;color:#fff;font-size:13px;padding:7px 10px;border-radius:8px}
+#coroa{position:fixed;left:8px;top:71%;z-index:20;width:48px;height:48px;border-radius:50%;border:2px solid #ffc61a;background:#000a;font-size:22px;padding:0;display:none}
+#painelPr,#painelCasas{position:fixed;inset:0;z-index:60;background:#000e;color:#fff;display:none;overflow:auto;padding:14px;touch-action:pan-y;text-align:center}
+#painelPr button,#painelCasas button{margin:5px;padding:11px 14px;border:0;border-radius:10px;background:#1f2a44;color:#fff;font-size:15px}
+#painelCasas button[id]{display:block;width:100%;max-width:430px;margin:8px auto}
+#painelPr input{display:block;width:100%;max-width:430px;margin:6px auto;padding:11px;border-radius:10px;border:1px solid #ffc61a;font-size:16px;user-select:text;-webkit-user-select:text}
 </style>
 </head>
 <body>
@@ -706,7 +711,7 @@ function ligar(dados){
   const enviar = () => {
     const msg = $('texto').value.trim();
     if (!msg || expulso) return;
-    if (msg === '/ajuda'){ $('texto').value = ''; return aviso('/me ação · /do descrição · /b fora do personagem'); }
+    if (comandoChat(msg)){ $('texto').value = ''; return; }
     push(ref(db, 'chat'), {uid, nome:dados.nome, texto:msg, p:partido}).catch(erro);
     $('texto').value = '';
   };
@@ -1381,7 +1386,7 @@ for (let i = 0; i < RUAS.length - 1; i++) for (let j = 0; j < RUAS.length - 1; j
   cena.add(g);
   zonas.push(g);
   const zona = zonaDe(g.meio.x, g.meio.z);
-  if (' 0,1 0,2 0,3 0,4 1,1 1,2 1,3 1,4 1,5 2,1 2,2 2,3 2,4 2,5 3,0 3,1 3,2 3,3 3,4 4,1 4,2 4,3 4,4 '.includes(' ' + i + ',' + j + ' ')) continue;
+  if (' 5,1 5,2 5,4 4,5 0,1 0,2 0,3 0,4 1,1 1,2 1,3 1,4 1,5 2,1 2,2 2,3 2,4 2,5 3,0 3,1 3,2 3,3 3,4 4,1 4,2 4,3 4,4 '.includes(' ' + i + ',' + j + ' ')) continue;
   const passo = zona === 'Musseque' ? 11 : zona === 'Nova Cidade' ? 15 : 19;
   for (let x = x0 + 12; x <= x1 - 10; x += passo) for (let z = z0 + 12; z <= z1 - 10; z += passo){
     if (Math.abs(x) < 33 && Math.abs(z) < 33) continue;
@@ -1548,6 +1553,7 @@ FALAS['Sr. Capitango'] = ['A Marginal à noite é linda.', 'Candongueiro dá mui
 let conduz = '', estacionado = null, velocidade = 0, gas = 100, zonaAtual = '', gpsAlvo = null, relogioZona = 0;
 function modelo(tipo){
   const v = VEICULOS[tipo];
+  if (NOVOS_CARROS.includes(tipo)){ const n = carrocaria(tipo, v); cena.remove(n); return n; }
   if (v.forma) return especial(v);
   const g = veiculo(v.baixo, v.cima, v.l, v.w);
   cena.remove(g);
@@ -1711,7 +1717,7 @@ function janelaCidade(){
     }
   } else if (aberta === 'bomba'){
     titulo('⛽ Bomba Kianda');
-    linha('⛽', 'Combustível (' + (['hiace','jipe'].includes(conduz) ? 'gasóleo' : 'gasolina') + '): ' + Math.round(gas) + '% · encher custa ' + kz(500), 'Encher', abastecer, eco.saldo < 500);
+    linha('⛽', 'Combustível (' + (['hiace','jipe','pickup','camiao','autocarro'].includes(conduz) ? 'gasóleo' : 'gasolina') + '): ' + Math.round(gas) + '% · encher custa ' + kz(500), 'Encher', abastecer, eco.saldo < 500);
   } else if (aberta === 'telefone'){
     titulo('📱 Telefone');
     linha('🗺️', 'Mapa e GPS', 'Abrir', abrirGPS);
@@ -1852,7 +1858,7 @@ OBJETOS.push({id:'cama', nome:'🛏️ Descansar', x:296, z:-0.8}, {id:'beber', 
   {id:'pintar', nome:'🎨 Pintar', x:304.5, z:1}, {id:'sair', nome:'🚪 Sair de casa', x:300, z:4});
 function pintar(cor){ tinta = cor; muros.forEach(m => m.material = material(cor)); }
 
-const tem = id => !!(eco && eco.imoveis && eco.imoveis[id]);
+const tem = id => !!((eco && eco.imoveis && eco.imoveis[id]) || posses[id]);
 const aluga = id => !!(eco && eco.aluguer && eco.aluguer.id === id && Date.now() < eco.aluguer.t + RENDA_MS);
 
 const acaoAntiga = $('acao2').onclick;
@@ -1914,6 +1920,7 @@ function janelaVida(){
     titulo('🏘️ Imobiliária — tens ' + kz(eco.saldo));
     for (const id in IMOVEIS){
       const c = IMOVEIS[id];
+      if (c.gov) continue;
       if (c.compra){
         if (tem(id)) linha('🏠', c.nome + ' é tua', 'Vender ' + kz(c.venda), async () => { if (await transacao('imovel', e => { delete e.imoveis[id]; e.saldo += c.venda; e.rec += c.venda; }, 'Venda: ' + c.nome)) moeda('+' + kz(c.venda)); });
         else linha('🏠', c.nome + ' · comprar ' + kz(c.compra), 'Comprar', () => pagar('imovel', c.compra, e => (e.imoveis ||= {})[id] = true, 'Compra: ' + c.nome), eco.saldo < c.compra);
@@ -2816,7 +2823,7 @@ function choque(){
 const seta = novo('seta', 'div'), botaoPr = novo('botaoPr', 'button', '🚨');
 botaoPr.onclick = () => { alternarEscolta(); botaoPr.classList.toggle('ligado', !!escolta); nota(escolta ? '🚨 Escolta chamada' : 'Escolta dispensada'); };
 const minhaCasa = () => {
-  const id = Object.keys(IMOVEIS).find(i => i !== 'palacio' && eco && ((eco.imoveis && eco.imoveis[i]) || aluga(i)));
+  const id = Object.keys(IMOVEIS).find(i => i !== 'palacio' && eco && (tem(i) || aluga(i)));
   return id ? IMOVEIS[id] : {x:92, z:-65};
 };
 const maisPerto = () => BOMBAS.reduce((a, b) => Math.hypot(b.x - eu.position.x, b.z - eu.position.z) < Math.hypot(a.x - eu.position.x, a.z - eu.position.z) ? b : a);
@@ -2841,6 +2848,184 @@ function fase16(dt){
   piscina(dt); choque(); apontar();
   if ((relogio16 += dt) > 0.3){ relogio16 = 0; for (const p of fixos) p.corpo.visible = Math.hypot(p.corpo.position.x - eu.position.x, p.corpo.position.z - eu.position.z) < 90; }
 }
+// ---------- FASE 17: ID, comandos, painel do presidente, casas do Governo, carros novos ----------
+const CASAS_GOV = {
+  casa_t2:{nome:'Casa T2', preco:80000, x:155, z:-30, cor:'#f2c6a0'},
+  casa_t4:{nome:'T4 na Centralidade', preco:200000, x:155, z:-95, cor:'#d8e2ea'},
+  casa_v3:{nome:'Vivenda V3', preco:150000, x:155, z:95, cor:'#fbe7b5'},
+  casa_v4:{nome:'V4 no Condomínio', preco:400000, x:95, z:155, cor:'#ffffff'}
+};
+for (const id in CASAS_GOV){
+  const c = CASAS_GOV[id], {x, z} = c;
+  const [l, a, p] = {casa_t2:[9,4,7], casa_t4:[18,17,9], casa_v3:[14,7,9], casa_v4:[18,8,10]}[id];
+  IMOVEIS[id] = {nome:c.nome, compra:0, venda:0, renda:0, gov:c.preco, x, z, cor:c.cor};
+  BENS[id] = [c.nome, c.preco];
+  const meio = z - 2 - p/2;
+  bloco(l, a, p, c.cor, x, a/2, meio);
+  bloco(l + 0.8, 0.5, p + 0.8, id === 'casa_t4' ? '#566573' : '#a04a32', x, a + 0.25, meio);
+  for (let y = 2.4; y < a - 0.5; y += 3) for (let dx = -l/2 + 2; dx <= l/2 - 2; dx += 3.5) bloco(1.6, 1.4, 0.1, '#2d5f86', x + dx, y + (a > 5 ? 0.8 : 0), meio + p/2 + 0.06);
+  bloco(1.6, 2.4, 0.15, '#3d2510', x, 1.2, meio + p/2 + 0.08);
+  paredes.push({x, z:meio, l, p});
+  if (id === 'casa_v4') for (const [ml, mp, mx, mz] of [[30,0.5,x,z-20], [0.5,26,x-15,z-7], [0.5,26,x+15,z-7], [11,0.5,x-9.5,z+6], [11,0.5,x+9.5,z+6]]){ bloco(ml, 1.8, mp, '#e6e0d2', mx, 0.9, mz); paredes.push({x:mx, z:mz, l:ml, p:mp}); }
+  letreiro(c.nome.toUpperCase(), {x, z:meio + p/2}, a + 2.5);
+  OBJETOS.push({id:'porta:' + id, nome:'🏠 Entrar', x, z});
+  SITIOS14.push([{x, z:z + 4}, c.nome]);
+}
+OBJETOS.push({id:'casasgov', nome:'🏛️ Casas do Governo', x:-95, z:29});
+SITIOS14.push([{x:-95, z:29}, 'Casas do Governo']);
+
+// carros novos
+Object.assign(VEICULOS, {
+  classico: {nome:'Bengo S (clássico)', preco:35000,  max:28, l:3.2, w:1.6, som:50, baixo:'#1d6b4f'},
+  pickup:   {nome:'Kissange Pick-up',   preco:90000,  max:30, l:3.8, w:1.9, som:42, baixo:'#b9bec4'},
+  suv:      {nome:'Mussulo SUV',        preco:150000, max:34, l:3.8, w:2,   som:48, baixo:'#111318'},
+  camiao:   {nome:'Camião Lelu',        preco:200000, max:20, l:5.2, w:2,   som:30, baixo:'#d35400'},
+  autocarro:{nome:'Autocarro Seiki',    preco:250000, max:20, l:6.5, w:2.1, som:32, baixo:'#1e88e5'}
+});
+const NOVOS_CARROS = ['classico','pickup','suv','camiao','autocarro'];
+for (const id of NOVOS_CARROS){ VEICULOS[id].lic = 'carro'; BENS[id] = [VEICULOS[id].nome, VEICULOS[id].preco]; }
+function carrocaria(tipo, v){
+  const g = new THREE.Group(), c = v.l, w = v.w, h = c/2, cor = v.baixo, vidro = '#14222e';
+  const b = (l, a, p, k, x, y) => bloco(l, a, p, k, x, y, 0, g);
+  const rodas = (xs, r) => { for (const x of xs) for (const z of [-w/2 + 0.05, w/2 - 0.05]) roda(x, z, r, g); };
+  if (tipo === 'classico'){ b(c, 0.5, w, cor, 0, 0.65); b(c*0.42, 0.55, w - 0.1, vidro, -0.15, 1.17); b(c*0.38, 0.12, w, cor, -0.15, 1.5); b(0.2, 0.3, w*0.9, '#d9d9d9', h, 0.6); rodas([-h*0.65, h*0.65], 0.4); }
+  if (tipo === 'pickup'){ b(c, 0.55, w, cor, 0, 0.8); b(c*0.34, 0.75, w - 0.06, vidro, c*0.08, 1.45); b(c*0.34, 0.14, w, cor, c*0.08, 1.88); for (const z of [-w/2 + 0.08, w/2 - 0.08]) bloco(c*0.38, 0.4, 0.14, cor, -c*0.3, 1.27, z, g); b(0.14, 0.4, w, cor, -h + 0.07, 1.27); rodas([-h*0.62, h*0.62], 0.52); }
+  if (tipo === 'suv'){ b(c, 0.7, w, cor, 0, 0.9); b(c*0.68, 0.7, w - 0.08, vidro, -c*0.1, 1.6); b(c*0.7, 0.16, w, cor, -c*0.1, 2.02); b(c*0.5, 0.06, w*0.7, '#888888', -c*0.1, 2.16); b(0.15, 0.4, w*0.6, '#c8c8c8', h, 0.95); rodas([-h*0.62, h*0.62], 0.55); }
+  if (tipo === 'camiao'){ b(c, 0.3, w*0.8, '#222222', 0, 0.85); b(c*0.24, 1.5, w, cor, c*0.37, 1.75); b(0.1, 0.6, w - 0.2, vidro, h - 0.02, 2.05); b(c*0.68, 1.8, w + 0.1, '#e8e4da', -c*0.14, 1.95); rodas([c*0.36, -c*0.16, -c*0.36], 0.55); }
+  if (tipo === 'autocarro'){ b(c, 1.9, w, cor, 0, 1.55); b(c - 0.5, 0.7, w + 0.04, vidro, 0, 1.95); b(c + 0.02, 0.25, w + 0.06, '#ffffff', 0, 1.2); b(c - 0.3, 0.15, w - 0.2, '#ffffff', 0, 2.57); rodas([-h*0.65, h*0.65], 0.5); }
+  for (const z of [-w*0.32, w*0.32]){ bloco(0.1, 0.18, 0.3, '#fff6c0', h + 0.05, 0.85, z, g); bloco(0.1, 0.18, 0.3, '#ff2222', -h - 0.05, 0.85, z, g); }
+  return g;
+}
+
+// ID por ordem de chegada
+let ids = {}, meuId = 0, aPedir = false;
+async function pedirId(){
+  if (meuId || aPedir) return;
+  aPedir = true;
+  try {
+    for (let i = 0; i < 4 && !meuId; i++){
+      const n = ((await get(ref(db, 'contador'))).val() || 0) + 1;
+      try { await update(ref(db), {contador:n, ['ids/' + uid]:n}); meuId = n; } catch (e) {}
+    }
+    if (!meuId) nota('ID indisponível: publica as regras novas');
+  } finally { aPedir = false; }
+}
+function etiquetas(){
+  for (const [id, p] of [[uid, boneco], ...Object.entries(outros)]){
+    if (!p || !ids[id] || p.idN === ids[id]) continue;
+    const s = texto('ID ' + ids[id], true); s.position.set(0, 3.75, 0); s.scale.set(1.6, 0.42, 1); p.corpo.add(s); p.idN = ids[id];
+  }
+}
+const uidDe = n => Object.keys(ids).find(k => ids[k] === +n);
+const nomeDe = id => id === uid ? dados.nome : (outros[id] && outros[id].nome) || 'jogador';
+
+// comandos
+const AJUDA = '/id · /jogadores · /me · /do · /b';
+const AJUDA_PR = '/ir ID · /trazer ID · /avisar ID texto · /dar ID valor · /curar ID · /prender ID · /soltar ID · /congelar ID · /expulsar ID · /anuncio texto · /escolta';
+async function mandar(alvo, c, extra){ await push(ref(db, 'comandos/' + alvo), Object.assign({c}, extra)); }
+async function comando(cmd, n, resto){
+  if (cmd === 'id') return nota('O teu ID é ' + (meuId || '?'));
+  if (cmd === 'ajuda') return aviso(presidente ? AJUDA + ' · ' + AJUDA_PR : AJUDA);
+  if (cmd === 'jogadores') return aviso([uid, ...Object.keys(outros)].map(k => 'ID ' + (ids[k] || '?') + ' ' + nomeDe(k)).join(' · '));
+  if (!presidente) return nota('Só o presidente pode usar este comando');
+  try {
+    if (cmd === 'anuncio'){ await set(ref(db, 'governo/presidente'), String(dados.nome).slice(0, 20)); await set(ref(db, 'governo/anuncio'), [n, resto].join(' ').trim().slice(0, 80)); return nota('📢 Anúncio enviado'); }
+    if (cmd === 'escolta'){ botaoPr.onclick(); return; }
+    const alvo = uidDe(n);
+    if (!alvo) return nota('Não há jogador com o ID ' + n);
+    if (cmd === 'ir'){
+      const o = outros[alvo];
+      if (!o) return nota('Esse jogador não está online');
+      if (conduz) return nota('Sai do veículo primeiro');
+      eu.position.set(o.corpo.position.x + 1.5, 0, o.corpo.position.z); return nota('Foste até ' + o.nome);
+    }
+    if (cmd === 'dar'){
+      const v = Math.floor(+resto);
+      if (!(v > 0 && v <= 10000000)) return nota('Valor entre 1 e 10 000 000');
+      await push(ref(db, 'premios/' + alvo), v); return nota('💰 Enviaste ' + kz(v) + ' a ' + nomeDe(alvo));
+    }
+    if (!['trazer','avisar','curar','prender','soltar','congelar','expulsar'].includes(cmd)) return nota('Comando desconhecido. Escreve /ajuda');
+    await mandar(alvo, cmd, cmd === 'avisar' ? {t:String(resto).slice(0, 80)} : cmd === 'trazer' ? {x:Math.round(eu.position.x*10)/10 + 1.5, z:Math.round(eu.position.z*10)/10} : {});
+    nota('✅ /' + cmd + ' enviado a ' + nomeDe(alvo));
+  } catch (e) { console.warn(e); nota('Recusado pelo servidor. Publica as regras novas'); }
+}
+function comandoChat(msg){
+  if (msg[0] !== '/' || /^\/(me|do|b) /.test(msg)) return false;
+  const [cmd, n, ...resto] = msg.slice(1).split(/\s+/);
+  comando(cmd.toLowerCase(), n || '', resto.join(' '));
+  return true;
+}
+let preso = null;
+function obedecer(m){
+  if (m.c === 'avisar') return nota('👑 Presidente: ' + String(m.t || ''));
+  if (m.c === 'curar'){ vida.saude = vida.sede = vida.sono = 100; return nota('🩺 O presidente curou-te'); }
+  if (m.c === 'soltar'){ preso = null; return nota('🔓 Estás livre'); }
+  if (m.c === 'expulsar'){ expulso = true; $('expulso').innerHTML = '<p>⛔ O presidente expulsou-te. Volta a abrir o jogo mais tarde.</p>'; $('expulso').style.display = 'flex'; onDisconnect(ref(db, 'jogadores/' + uid)).cancel(); set(ref(db, 'jogadores/' + uid), null); setTimeout(() => goOffline(db), 800); return; }
+  if (conduz){ montar(boneco, ''); conduz = ''; velocidade = 0; }
+  if (m.c === 'trazer'){ eu.position.set(+m.x || 0, 0, +m.z || 0); return nota('👑 O presidente chamou-te'); }
+  if (m.c === 'prender'){ preso = {x:-40, z:-36, ate:Date.now() + 120000}; return nota('🚓 Foste preso por 2 minutos'); }
+  if (m.c === 'congelar'){ preso = {x:eu.position.x, z:eu.position.z, ate:Date.now() + 60000}; return nota('🧊 Estás congelado por 1 minuto'); }
+}
+
+// ligar ao servidor
+let ligado17 = false, pagando = false, premios = {}, espera17 = 0;
+function ligar17(){
+  ligado17 = true;
+  onValue(ref(db, 'ids'), s => { ids = s.val() || {}; meuId = ids[uid] || meuId; if (!ids[uid]) pedirId(); }, () => nota('Publica as regras novas no Firebase'));
+  onValue(ref(db, 'comandos/' + uid), s => { const t = s.val() || {}; for (const k in t){ obedecer(t[k]); set(ref(db, 'comandos/' + uid + '/' + k), null).catch(() => {}); delete t[k]; } }, () => {});
+  onValue(ref(db, 'premios/' + uid), s => premios = s.val() || {}, () => {});
+}
+async function receberPremio(){
+  const k = Object.keys(premios)[0];
+  if (!k || pagando || !eco || ocupado) return;
+  pagando = true;
+  const v = premios[k];
+  if (await transacao('premio', e => { e.saldo += v; e.rec += v; e.ultimo = k; }, 'Prémio do presidente', {['premios/' + uid + '/' + k]:null})){ delete premios[k]; sons([523, 784, 1046]); moeda('+' + kz(v)); nota('💰 O presidente deu-te ' + kz(v)); }
+  pagando = false;
+}
+
+// painéis
+const coroa = novo('coroa', 'button', '👑'), painelPr = novo('painelPr', 'div'), painelCasas = novo('painelCasas', 'div');
+const fazer = (pai, tag, txt, f) => { const e = document.createElement(tag); if (txt) e.textContent = txt; if (f) e.onclick = f; pai.append(e); return e; };
+function abrirPainel(){
+  painelPr.textContent = ''; painelPr.style.display = 'block';
+  fazer(painelPr, 'button', '✕ Fechar', () => painelPr.style.display = 'none');
+  fazer(painelPr, 'h3', '👑 Painel do Presidente · teu ID: ' + (meuId || '?'));
+  const lista = fazer(painelPr, 'div');
+  const qual = fazer(painelPr, 'input'); qual.placeholder = 'ID do jogador'; qual.inputMode = 'numeric'; qual.id = 'prId';
+  const val = fazer(painelPr, 'input'); val.placeholder = 'Valor ou mensagem'; val.id = 'prVal';
+  for (const k of Object.keys(outros)) fazer(lista, 'button', 'ID ' + (ids[k] || '?') + ' · ' + nomeDe(k), () => qual.value = ids[k] || '');
+  if (!Object.keys(outros).length) fazer(lista, 'p', 'Ainda não há outros jogadores online.');
+  for (const [nome, c] of [['➡️ Ir até ele','ir'], ['🧲 Trazer','trazer'], ['✉️ Avisar','avisar'], ['💰 Dar dinheiro','dar'], ['🩺 Curar','curar'], ['🚓 Prender','prender'], ['🔓 Soltar','soltar'], ['🧊 Congelar','congelar'], ['⛔ Expulsar','expulsar']])
+    fazer(painelPr, 'button', nome, () => comando(c, qual.value, val.value));
+  fazer(painelPr, 'button', '📢 Anúncio a todos', () => comando('anuncio', val.value, ''));
+  fazer(painelPr, 'button', '🚨 Escolta', () => comando('escolta', '', ''));
+}
+coroa.onclick = abrirPainel;
+function abrirCasas(){
+  painelCasas.textContent = ''; painelCasas.style.display = 'block';
+  fazer(painelCasas, 'button', '✕ Fechar', () => painelCasas.style.display = 'none');
+  fazer(painelCasas, 'h3', '🏛️ Casas do Governo · tens ' + kz(eco.saldo));
+  for (const id in CASAS_GOV){
+    const c = CASAS_GOV[id], b = fazer(painelCasas, 'button', c.nome + ' — ' + kz(c.preco) + (posses[id] ? ' · É tua (GPS)' : ' · Livre · Comprar'), async () => {
+      if (posses[id]){ painelCasas.style.display = 'none'; return irPara({x:c.x, z:c.z + 3}); }
+      await comprarBem(id); setTimeout(abrirCasas, 600);
+    });
+    b.id = 'gov_' + id;
+  }
+}
+const acao17 = $('acao2').onclick;
+$('acao2').onclick = () => alvo2 === 'casasgov' && !descanso && eco ? abrirCasas() : acao17();
+function fase17(dt){
+  if (!eu || !db || !uid) return;
+  if (!ligado17) ligar17();
+  coroa.style.display = presidente ? 'block' : 'none';
+  if (preso){
+    if (Date.now() > preso.ate){ preso = null; nota('🔓 Estás livre'); }
+    else eu.position.set(preso.x, 0, preso.z);
+  }
+  if ((espera17 += dt) > 0.5){ espera17 = 0; etiquetas(); receberPremio(); }
+}
 // ---------- início ----------
 const relogio = new THREE.Clock();
 function ciclo(){
@@ -2851,6 +3036,7 @@ function ciclo(){
   fase5(dt);
   fase6(dt);
   fase16(dt);
+  fase17(dt);
   render.render(cena, camara);
 }
 addEventListener('resize', () => {
