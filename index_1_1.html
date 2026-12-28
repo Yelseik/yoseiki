@@ -279,7 +279,7 @@ cena.background = new THREE.Color('#87ceeb');
 cena.fog = new THREE.Fog('#87ceeb', 45, 150);
 const camara = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.3, 260);
 const render = new THREE.WebGLRenderer({antialias:true});
-render.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+render.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 render.setSize(innerWidth, innerHeight);
 $('jogo').prepend(render.domElement);
 cena.add(new THREE.HemisphereLight('#ffffff', '#806040', 2));
@@ -440,7 +440,7 @@ function passaro(){
   const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
   o.frequency.setValueAtTime(2200 + Math.random()*800, t);
   o.frequency.exponentialRampToValueAtTime(3600, t + 0.12);
-  g.gain.setValueAtTime(0.03, t);
+  g.gain.setValueAtTime(0.012, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
   o.connect(g).connect(audio.destination);
   o.start(t);
@@ -452,8 +452,8 @@ function iniciarSom(){
   ruido = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
   const dados = ruido.getChannelData(0);
   for (let i = 0; i < dados.length; i++) dados[i] = Math.random()*2 - 1;
-  tocarRuido(350, 0.04);
-  setInterval(passaro, 4000);
+  tocarRuido(250, 0.012);
+  setInterval(passaro, 12000);
   if (!somLigado) audio.suspend();
 }
 
@@ -522,7 +522,7 @@ function balao(p, t){
   s.position.y = 4.4;
   p.corpo.add(s);
   p.balao = s;
-  setTimeout(() => p.corpo.remove(s), 4000);
+  setTimeout(() => { p.corpo.remove(s); s.material?.map?.dispose?.(); s.material?.dispose?.(); }, 4000);
 }
 
 // ---------- conta ----------
@@ -598,7 +598,7 @@ function mover(dt){
 function moverOutros(dt){
   for (const id in outros){
     const o = outros[id], pos = o.corpo.position, a = o.alvo;
-    const dx = a.x - pos.x, dz = a.z - pos.z, f = Math.min(1, dt*12);
+    const dx = a.x - pos.x, dz = a.z - pos.z, f = Math.min(1, dt*7);
     pos.x += dx*f; pos.z += dz*f;
     o.corpo.rotation.y = a.r;
     o.corpo.visible = a.x < 250;
@@ -619,7 +619,7 @@ function aviso(t){
 
 function ligar(dados){
   const presenca = ref(db, 'jogadores/' + uid);
-  const estadoAtual = () => ({...dados, em:boneco.gesto || '', esc:escolta ? 1 : 0, y:+eu.position.y.toFixed(1), emprego, partido, x:+eu.position.x.toFixed(2), z:+eu.position.z.toFixed(2), r:+eu.rotation.y.toFixed(2), c:carga, f:eco ? eco.feitas : 0, sede:Math.round(vida.sede), sono:Math.round(vida.sono), saude:Math.round(vida.saude), gas:Math.round(gas), dano:Math.round(dano), tinta, v:conduz || "", est:estacionado ? [estacionado.tipo, +estacionado.g.position.x.toFixed(1), +estacionado.g.position.z.toFixed(1), +estacionado.g.rotation.y.toFixed(2)].join(",") : ""});
+  const estadoAtual = () => ({...dados, jg:minhaPartida, em:boneco.gesto || '', esc:escolta ? 1 : 0, y:+eu.position.y.toFixed(1), emprego, partido, x:+eu.position.x.toFixed(2), z:+eu.position.z.toFixed(2), r:+eu.rotation.y.toFixed(2), c:carga, f:eco ? eco.feitas : 0, sede:Math.round(vida.sede), sono:Math.round(vida.sono), saude:Math.round(vida.saude), gas:Math.round(gas), dano:Math.round(dano), tinta, v:conduz || "", est:estacionado ? [estacionado.tipo, +estacionado.g.position.x.toFixed(1), +estacionado.g.position.z.toFixed(1), +estacionado.g.rotation.y.toFixed(2)].join(",") : ""});
   let ligado = false, total = 1, enviado = '', gravado = '', primeira = true, t;
   const mostrar = () => $('estado').textContent = ligado ? '🟢 Online: ' + total : '🔴 Sem ligação';
 
@@ -718,7 +718,7 @@ function ligar(dados){
   $('enviar').onclick = enviar;
   $('texto').onkeydown = e => { if (e.key === 'Enter') enviar(); };
 
-  setInterval(() => publicar(false), 100);
+  setInterval(() => publicar(false), 250);
   setInterval(() => publicar(true), 5000);
   setInterval(gravar, 3000);
   document.addEventListener('visibilitychange', gravar);
@@ -977,7 +977,7 @@ function iniciarEconomia(){
 const mapa = $('mapa').getContext('2d');
 function fase4(dt){
   for (const n of npcs){
-    n.p.corpo.visible = !deNoite();
+    n.p.corpo.visible = !deNoite() && Math.hypot(n.p.corpo.position.x - eu.position.x, n.p.corpo.position.z - eu.position.z) < 80;
     if (deNoite()) continue;
     const pos = n.p.corpo.position, [x, z] = n.pontos[n.i], dx = x - pos.x, dz = z - pos.z, d = Math.hypot(dx, dz);
     if (n.parado > 0){ n.parado -= dt; animar(n.p, false, dt); }
@@ -1225,13 +1225,15 @@ function transito(dt){
     if (parado){ c.atraso += dt; p = onde(); if (euAFrente && !c.buzinou) sons([320, 320]); }
     c.buzinou = parado;
     c.g.position.set(c.eixo === 'x' ? p : c.faixa, 0, c.eixo === 'z' ? p : c.faixa);
+    c.g.visible = Math.hypot(c.g.position.x - eu.position.x, c.g.position.z - eu.position.z) < 110;
   }
 }
 
 // chuva
-const chuva = new THREE.Group();
-for (let i = 0; i < 140; i++) bloco(0.03, 0.5, 0.03, '#a9c9ff', Math.random()*30 - 15, Math.random()*12, Math.random()*30 - 15, chuva);
-chuva.children.forEach(g => g.castShadow = false);
+const chuva = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.5, 0.03), material('#a9c9ff'), 240);
+{ const m = new THREE.Matrix4();
+  for (let i = 0; i < 120; i++){ const x = Math.random()*30 - 15, y = Math.random()*12, z = Math.random()*30 - 15;
+    for (const k of [0, 1]) chuva.setMatrixAt(i*2 + k, m.makeScale(1, 1, 1).setPosition(x, y + k*12, z)); } }
 cena.add(chuva);
 
 // relógio do mundo: um dia dura 12 minutos, igual para todos
@@ -1246,8 +1248,7 @@ function ambiente(dt){
   }
   chuva.visible = molha;
   if (molha){
-    chuva.position.set(eu.position.x, 0, eu.position.z);
-    for (const g of chuva.children){ g.position.y -= 18*dt; if (g.position.y < 0) g.position.y += 12; }
+    chuva.position.set(eu.position.x, -(Date.now()*0.018 % 12), eu.position.z);
   }
   $('hora').textContent = String(Math.floor(hora)).padStart(2, '0') + ':' + String(Math.floor(hora % 1 * 60)).padStart(2, '0') + (molha ? ' 🌧️' : n ? ' 🌙' : ' ☀️');
 }
@@ -1553,9 +1554,9 @@ FALAS['Sr. Capitango'] = ['A Marginal à noite é linda.', 'Candongueiro dá mui
 let conduz = '', estacionado = null, velocidade = 0, gas = 100, zonaAtual = '', gpsAlvo = null, relogioZona = 0;
 function modelo(tipo){
   const v = VEICULOS[tipo];
-  if (NOVOS_CARROS.includes(tipo)){ const n = carrocaria(tipo, v); cena.remove(n); return n; }
+  if (NOVOS_CARROS.includes(tipo)){ const n = detalhar(carrocaria(tipo, v), v); cena.remove(n); return n; }
   if (v.forma) return especial(v);
-  const g = veiculo(v.baixo, v.cima, v.l, v.w);
+  const g = detalhar(veiculo(v.baixo, v.cima, v.l, v.w), v);
   cena.remove(g);
   if (v.baixa) g.scale.set(1, 0.78, 1);
   return g;
@@ -1776,7 +1777,7 @@ function desenharMapa(g, t, cx, cz, k, nomes){
     ponto(p, '#ff5252', 5);
     if (nomes){ g.font = 'bold 15px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(n, X(p.x), Z(p.z) - 8); g.fillStyle = '#fff'; g.fillText(n, X(p.x), Z(p.z) - 8); }
   }
-  for (const id in outros) ponto(outros[id].corpo.position, '#3498db', 5);
+  for (const id in outros) if (!(partida && partida.procuro && !partida.achados.has(id))) ponto(outros[id].corpo.position, '#3498db', 5);
   if (estacionado) ponto(estacionado.g.position, '#2ecc71', 6);
   if (alvo) ponto(alvo, '#ffe14d', 8 + Math.sin(Date.now()/150)*2);
   ponto(eu.position, '#fff', 7);
@@ -1800,7 +1801,7 @@ function cidade(dt){
   const p = eu.position;
   // só desenha o que está perto, para o telemóvel aguentar
   for (const g of zonas) g.visible = Math.hypot(g.meio.x - p.x, g.meio.z - p.z) < 170;
-  const podeEntrar = !conduz && estacionado && Math.hypot(p.x - estacionado.g.position.x, p.z - estacionado.g.position.z) < 3.5;
+  const podeEntrar = !conduz && ((estacionado && Math.hypot(p.x - estacionado.g.position.x, p.z - estacionado.g.position.z) < 3.5) || !!pertoFrota());
   $('conduzir').style.display = conduz || podeEntrar ? 'block' : 'none';
   $('conduzir').textContent = conduz ? '🚪 Sair' : '🚗 Entrar';
   $('velocimetro').style.display = conduz ? 'block' : 'none';
@@ -1983,12 +1984,14 @@ grao('#b9b9b9', 40, 40);
 grao('#4a4a4a', 30, 30);
 
 const cores = {bFome:'#ff9f1a', bEnergia:'#2ecc71', bSede:'#3498db', bSono:'#9b59b6', bSaude:'#e74c3c'};
+let estavaAConduzir = false;
 setInterval(() => {
   for (const id in cores){ const b = $(id).closest('.barra'); b.style.setProperty('--c', cores[id]); b.style.setProperty('--v', parseFloat($(id).style.width || 100)); }
   if (!eu) return;
   document.body.classList.toggle('aconduzir', !!conduz);
+  if (estavaAConduzir && !conduz) teclas.a = teclas.d = teclas.w = teclas.s = false;
+  estavaAConduzir = !!conduz;
   if (!conduz){
-    teclas.a = teclas.a && jx !== 0;
     if (farois){ eu.remove(farois); farois = null; }
     return;
   }
@@ -2083,17 +2086,20 @@ const apagada = ['#3a0d0d', '#0d3a18'], acesa = ['#ff2b2b', '#29ff6a'];
 const lampada = cor => new THREE.MeshBasicMaterial({color:cor, toneMapped:false});
 const luzes = {x:[lampada(apagada[0]), lampada(apagada[1])], z:[lampada(apagada[0]), lampada(apagada[1])]};
 const bolaLuz = new THREE.SphereGeometry(0.17, 8, 6);
+const pontosLuz = {x:[[], []], z:[[], []]};
 for (const x of RUAS) for (const z of RUAS){
   for (const [eixo, dx, dz] of [['x', -4, 4], ['x', 4, -4], ['z', -4, -4], ['z', 4, 4]]){
     mobilia.push([0.14, 3.4, 0.14, '#2a2e32', x + dx, 1.7, z + dz], [0.4, 0.85, 0.4, '#16181b', x + dx, 3.7, z + dz]);
-    for (const [n, y] of [[0, 3.95], [1, 3.5]]) for (const lado of [-0.22, 0.22]){
-      const l = new THREE.Mesh(bolaLuz, luzes[eixo][n]);
-      l.position.set(x + dx + (eixo === 'x' ? lado : 0), y, z + dz + (eixo === 'z' ? lado : 0));
-      cena.add(l);
-    }
+    for (const [n, y] of [[0, 3.95], [1, 3.5]]) for (const lado of [-0.22, 0.22])
+      pontosLuz[eixo][n].push([x + dx + (eixo === 'x' ? lado : 0), y, z + dz + (eixo === 'z' ? lado : 0)]);
   }
 }
 lotes(mobilia, cena, false);
+for (const e of ['x', 'z']) for (const n of [0, 1]){
+  const malha = new THREE.InstancedMesh(bolaLuz, luzes[e][n], pontosLuz[e][n].length), m = new THREE.Matrix4();
+  pontosLuz[e][n].forEach(([x, y, z], i) => malha.setMatrixAt(i, m.makeScale(1, 1, 1).setPosition(x, y, z)));
+  cena.add(malha);
+}
 const verde = () => Math.floor(Date.now()/9000) % 2 ? 'z' : 'x';
 function vermelho(c, p){
   if (verde() === c.eixo) return false;
@@ -2115,7 +2121,7 @@ function realismo(){
   ceu.position.set(eu ? eu.position.x : 0, 0, eu ? eu.position.z : 0);
   ceu.visible = !eu || eu.position.x < 250;
   const v = typeof velocidade === 'number' ? Math.abs(velocidade) : 0;
-  if (audio && !motor){
+  if (false){
     const o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain();
     o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 300; g.gain.value = 0;
     o.connect(f).connect(g).connect(audio.destination); o.start();
@@ -2129,7 +2135,6 @@ function realismo(){
   }
   if (conduz && boneco.roda){
     const curva = jx + (teclas.d ? 1 : 0) - (teclas.a ? 1 : 0);
-    boneco.roda.rotation.x = Math.max(-1, Math.min(1, curva))*Math.min(v, 20)/300;
     boneco.roda.rotation.z = Math.max(-0.04, Math.min(0.04, (v - antiga)*0.06));
   }
   antiga = v;
@@ -2137,7 +2142,7 @@ function realismo(){
   if (Math.abs(camara.fov - abertura) > 0.3 || camara.fov === undefined){ camara.fov = abertura; camara.updateProjectionMatrix(); }
   const n = verde() === 'x' ? 'x' : 'z';
   for (const e of ['x', 'z']){ luzes[e][0].color.set(e === n ? apagada[0] : acesa[0]); luzes[e][1].color.set(e === n ? acesa[1] : apagada[1]); }
-  if (Date.now() > relogioCeu){ relogioCeu = Date.now() + 3000; pintarCeu(); }
+  if (Date.now() > relogioCeu){ relogioCeu = Date.now() + 15000; pintarCeu(); }
 }
 setInterval(realismo, 100);
 
@@ -2452,7 +2457,7 @@ const FONTES = ['./carro.glb',
   'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb',
   'https://asset-explorer.needle.tools/downloads/CarConcept.glb',
   'https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@main/Models/CarConcept/glTF-Binary/CarConcept.glb'];
-const querReal = () => lembra('realista') !== 'nao';
+const querReal = () => lembra('realista') === 'sim';
 async function carregarCarro(){
   if (carroReal || aCarregar || !querReal()) return;
   aCarregar = true;
@@ -2516,9 +2521,9 @@ let som2 = null, derrapa = 0;
 function criarMotor(){
   const saida = audio.createGain(), filtro = audio.createBiquadFilter(), forte = audio.createWaveShaper();
   const curva = new Float32Array(256).map((_, i) => Math.tanh((i/128 - 1)*3));
-  forte.curve = curva; filtro.type = 'lowpass'; saida.gain.value = 0;
+  forte.curve = null; filtro.type = 'lowpass'; saida.gain.value = 0;
   forte.connect(filtro).connect(saida).connect(audio.destination);
-  const vozes = [['sawtooth', 1, 0.5], ['square', 0.5, 0.35], ['sawtooth', 1.51, 0.18], ['triangle', 0.25, 0.6]].map(([tipo, mult, vol]) => {
+  const vozes = [['sawtooth', 1, 0.32], ['triangle', 0.5, 0.6], ['sine', 1.5, 0.15], ['sine', 0.25, 0.5]].map(([tipo, mult, vol]) => {
     const o = audio.createOscillator(), g = audio.createGain();
     o.type = tipo; g.gain.value = vol; o.connect(g).connect(forte); o.start();
     return {o, mult};
@@ -2551,13 +2556,13 @@ function roncar(){
     return;
   }
   const f = (ve?.som || 45)*(0.8 + rot*1.9);
-  const timbre = {mota:['square', 2.4, 1.6], carro:['sawtooth', 1.2, 1], hiace:['square', 0.7, 0.55], jipe:['sawtooth', 0.75, 0.65], desportivo:['sawtooth', 1.7, 2.1], luxo:['triangle', 0.9, 0.9]}[conduz] || ['sawtooth', 1, 1];
+  const timbre = {mota:['sawtooth', 2.2, 1.5], carro:['sawtooth', 1.1, 1], hiace:['triangle', 0.7, 0.6], jipe:['sawtooth', 0.75, 0.65], desportivo:['sawtooth', 1.6, 1.9], luxo:['triangle', 0.9, 0.8], camiao:['triangle', 0.55, 0.5], autocarro:['triangle', 0.6, 0.55]}[conduz] || ['sawtooth', 1, 1];
   som2.vozes[0].o.type = timbre[0];
   som2.vozes.forEach(x => x.o.frequency.setTargetAtTime(f*timbre[1]*x.mult, t, 0.05));
-  som2.filtro.frequency.setTargetAtTime((350 + rot*1800)*timbre[2], t, 0.05);
-  som2.saida.gain.setTargetAtTime(ligado ? 0.035 + rot*0.04 : 0, t, 0.08);
+  som2.filtro.frequency.setTargetAtTime((180 + rot*750)*timbre[2], t, 0.05);
+  som2.saida.gain.setTargetAtTime(ligado ? 0.016 + rot*0.026 : 0, t, 0.08);
   const volante = Math.abs(jx + (teclas.d ? 1 : 0) - (teclas.a ? 1 : 0));
-  if (ligado && ve.meio === undefined && volante > 0.7 && v > 16 && ruido && Date.now() > derrapa){ derrapa = Date.now() + 250; tocarRuido(2500, 0.08, 0.3); }
+  if (ligado && ve.meio === undefined && volante > 0.9 && v > 24 && ruido && Date.now() > derrapa){ derrapa = Date.now() + 250; tocarRuido(1800, 0.03, 0.2); }
 }
 
 // corridas
@@ -2712,38 +2717,64 @@ for (const b of BOMBAS.slice(1)){
   for (const dx of [-4.5, 4.5]) bloco(0.3, 4.6, 0.3, '#ffffff', b.x + dx, 2.3, b.z - 2.5);
   letreiro('BOMBA KIANDA', b, 6);
 }
-// escoltas: seguranças a pé, motos e jipes com luzes e sirene
+// escoltas: caravana que segue o teu caminho; fica estacionada quando sais
 const escoltas = {}, vips = [];
 const corAzul = new THREE.MeshBasicMaterial({color:'#1f6bff', toneMapped:false}), corVerm = new THREE.MeshBasicMaterial({color:'#ff1f1f', toneMapped:false});
 function criarEscolta(pos){
-  const guardas = Array.from({length:8}, (_, i) => seguranca(pos.x + (i % 4) - 2, pos.z - 2, 0, 'Escolta ' + (i + 1)));
-  const carros = [['mota', 7, -2.6], ['mota', 7, 2.6], ['jipe', -7, 0], ['jipe', -13, 0]].map(([tipo, frente, lado]) => {
+  const guardas = Array.from({length:10}, (_, i) => seguranca(pos.x + (i % 5) - 2, pos.z - 2, 0, 'Escolta ' + (i + 1)));
+  // [tipo, distância (negativa = à frente), lado]
+  const carros = [['mota', -11, -2], ['mota', -11, 2], ['jipe', -7, 0], ['jipe', 7, 0], ['jipe', 13, 0], ['luxo', 19, 0], ['jipe', 25, 0], ['mota', 30, -2], ['mota', 30, 2]].map(([tipo, dist, lado]) => {
     const g = modelo(tipo), luzes = [-0.35, 0.35].map((z, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.25, 0.4), k ? corVerm : corAzul); m.position.set(0, tipo === 'mota' ? 1.5 : 2.15, z); g.add(m); return m; });
-    g.position.set(pos.x, 0, pos.z); g.visible = false; cena.add(g);
-    return {g, luzes, frente, lado};
+    let z = pos.z - dist, x = pos.x + lado;
+    if (bate(x, z)){ x = pos.x - dist; z = pos.z + lado; }
+    if (bate(x, z)){ x = pos.x + lado; z = pos.z + dist; }
+    g.position.set(x, 0, z); g.rotation.y = -Math.PI/2; cena.add(g);
+    return {g, luzes, dist, lado};
   });
-  return {guardas, carros};
+  return {guardas, carros, trilho:[], andava:false};
 }
 function apagarEscolta(id){
   const e = escoltas[id];
   if (!e) return;
   e.guardas.forEach(p => cena.remove(p.corpo)); e.carros.forEach(c => cena.remove(c.g)); delete escoltas[id];
 }
+function noTrilho(t, o, r, d){
+  let ax = o.x, az = o.z, ar = r;
+  for (const p of t){
+    const s = Math.hypot(p[0] - ax, p[1] - az);
+    if (s >= d && s > 0) return [ax + (p[0] - ax)*d/s, az + (p[1] - az)*d/s, p[2]];
+    d -= s; ax = p[0]; az = p[1]; ar = p[2];
+  }
+  return [ax - Math.sin(ar)*d, az - Math.cos(ar)*d, ar];
+}
 function moverEscolta(e, chefe, anda, dt){
-  const r = chefe.rotation.y, s = Math.sin(r), c = Math.cos(r), o = chefe.position, piscar = Math.floor(Date.now()/180) % 2;
+  const r = chefe.rotation.y, o = chefe.position, piscar = Math.floor(Date.now()/220) % 2, t = e.trilho;
+  if (t.length && Math.hypot(t[0][0] - o.x, t[0][1] - o.z) > 25) t.length = 0;
+  if (anda && (!t.length || Math.hypot(t[0][0] - o.x, t[0][1] - o.z) > 0.8)){ t.unshift([o.x, o.z, r]); if (t.length > 90) t.pop(); }
+  if (e.andava && !anda) e.guardas.forEach((p, i) => { const q = e.carros[i % e.carros.length].g.position; p.corpo.position.set(q.x + (i > 8 ? -1.6 : 1.6), 0, q.z); });
+  e.andava = anda;
   e.guardas.forEach((p, i) => {
     p.corpo.visible = !anda;
-    const a = i/8*Math.PI*2, ax = o.x + Math.cos(a)*3, az = o.z + Math.sin(a)*3, q = p.corpo.position;
-    const dx = ax - q.x, dz = az - q.z, d = Math.hypot(dx, dz), k = d > 30 ? 1 : Math.min(1, dt*5);
+    if (anda) return;
+    const a = i/e.guardas.length*Math.PI*2, q = p.corpo.position;
+    const dx = o.x + Math.cos(a)*3.2 - q.x, dz = o.z + Math.sin(a)*3.2 - q.z, d = Math.hypot(dx, dz);
+    const k = d > 45 ? 1 : d > 0.15 ? Math.min(1, 7*dt/d) : 0;
     q.x += dx*k; q.z += dz*k;
-    p.corpo.rotation.y = d > 0.4 ? Math.atan2(dx, dz) : a;
-    animar(p, d > 0.4, dt);
+    p.corpo.rotation.y = d > 0.5 ? Math.atan2(dx, dz) : Math.atan2(q.x - o.x, q.z - o.z);
+    animar(p, d > 0.5, dt);
   });
   e.carros.forEach(x => {
-    x.g.visible = anda;
-    const q = x.g.position, ax = o.x + s*x.frente + c*x.lado, az = o.z + c*x.frente - s*x.lado, d = Math.hypot(ax - q.x, az - q.z), k = d > 30 ? 1 : Math.min(1, dt*7);
-    q.x += (ax - q.x)*k; q.z += (az - q.z)*k; x.g.rotation.y = r - Math.PI/2;
     x.luzes.forEach((m, i) => m.visible = i === piscar);
+    if (!anda) return;
+    let ax, az, ar;
+    if (x.dist < 0){ ax = o.x - Math.sin(r)*x.dist; az = o.z - Math.cos(r)*x.dist; ar = r; }
+    else [ax, az, ar] = noTrilho(t, o, r, x.dist);
+    ax += Math.cos(ar)*x.lado; az -= Math.sin(ar)*x.lado;
+    const q = x.g.position, k = Math.hypot(ax - q.x, az - q.z) > 45 ? 1 : Math.min(1, dt*5);
+    q.x += (ax - q.x)*k; q.z += (az - q.z)*k;
+    let giro = ar - Math.PI/2 - x.g.rotation.y;
+    giro = Math.atan2(Math.sin(giro), Math.cos(giro));
+    x.g.rotation.y += giro*Math.min(1, dt*6);
   });
 }
 // barreiras que fecham as ruas transversais à passagem da escolta
@@ -2773,13 +2804,13 @@ function tocarSirene(){
   if (!audio) return;
   if (!sirene){
     const o = audio.createOscillator(), g = audio.createGain();
-    o.type = 'square'; g.gain.value = 0; o.connect(g).connect(audio.destination); o.start(); sirene = {o, g};
+    o.type = 'sine'; g.gain.value = 0; o.connect(g).connect(audio.destination); o.start(); sirene = {o, g};
   }
   let perto16 = 1e9;
   for (const v of vips) if (v.anda) perto16 = Math.min(perto16, Math.hypot(v.p.x - eu.position.x, v.p.z - eu.position.z));
   const t = audio.currentTime;
-  sirene.g.gain.setTargetAtTime(somLigado && !document.hidden && perto16 < 70 ? 0.05*(1 - perto16/80) : 0, t, 0.05);
-  sirene.o.frequency.setTargetAtTime(650 + 420*Math.abs(Math.sin(Date.now()/330)), t, 0.03);
+  sirene.g.gain.setTargetAtTime(somLigado && !document.hidden && perto16 < 70 ? 0.022*(1 - perto16/80) : 0, t, 0.05);
+  sirene.o.frequency.setTargetAtTime(Math.floor(Date.now()/600) % 2 ? 740 : 560, t, 0.08);
 }
 function alternarEscolta(){
   if (escolta){ escolta = null; apagarEscolta('eu'); return; }
@@ -3026,6 +3057,239 @@ function fase17(dt){
   }
   if ((espera17 += dt) > 0.5){ espera17 = 0; etiquetas(); receberPremio(); }
 }
+// ---------- FASE 18: veículos em casa, detalhes e escape ----------
+function detalhar(g, v){
+  const c = v.l, w = v.w, h = c/2;
+  if (!(c >= 2)) return g;
+  for (const z of [-w/2 - 0.12, w/2 + 0.12]) bloco(0.18, 0.16, 0.28, '#111111', h*0.3, 1.22, z, g);
+  bloco(0.08, 0.26, w*0.45, '#2b2f36', h + 0.04, 0.55, 0, g);
+  for (const y of [0.48, 0.55, 0.62]) bloco(0.09, 0.025, w*0.43, '#c9ced6', h + 0.05, y, 0, g);
+  for (const x of [h - 0.02, -h + 0.02]) bloco(0.16, 0.18, w + 0.04, '#23262c', x, 0.34, 0, g);
+  for (const z of [-w/2 - 0.02, w/2 + 0.02]){
+    bloco(c*0.5, 0.14, 0.08, '#23262c', 0, 0.32, z, g);
+    for (const x of [-c*0.04, c*0.17]) bloco(0.2, 0.05, 0.05, '#d9dde3', x, 0.95, z, g);
+  }
+  for (const z of v.som >= 48 ? [-w*0.26, w*0.26] : [w*0.28]){ bloco(0.32, 0.14, 0.14, '#b8bcc2', -h - 0.14, 0.34, z, g); bloco(0.04, 0.09, 0.09, '#050505', -h - 0.31, 0.34, z, g); }
+  return g;
+}
+// frota: os teus veículos ficam guardados em casa
+const frota = {};
+const VAGAS = [[81,-74],[84.5,-74],[88,-74],[81,-83],[84.5,-83],[88,-83],[81,-92],[84.5,-92],[88,-92],[105,-91],[109.5,-91],[114,-91]];
+const casaMinha = () => Object.keys(IMOVEIS).find(i => i !== 'palacio' && (tem(i) || aluga(i)));
+function vagas(){
+  const lista = [], casa = IMOVEIS[casaMinha()];
+  let n = 0;
+  for (const id in VEICULOS){
+    if (!tenho(id)) continue;
+    const v = VEICULOS[id];
+    if (v.meio === 'agua') lista.push([id, -20, 192]);
+    else if (v.forma === 'heli') lista.push([id, 113, -116]);
+    else if (v.meio === 'ar') lista.push([id, 73.5, id === 'jato' ? -108 : -86]);
+    else if (presidente){ const p = VAGAS[n++]; if (p) lista.push([id, p[0], p[1]]); }
+    else if (casa){ lista.push([id, casa.x + 6 + n*3.2, casa.z + 1]); n++; }
+    else lista.push([id, 81 + n++*3.5, -62]);
+  }
+  return lista;
+}
+function arrumarFrota(){
+  const quero = {};
+  for (const [id, x, z] of vagas()){
+    quero[id] = 1;
+    let f = frota[id];
+    if (!f){ f = frota[id] = {g:modelo(id)}; cena.add(f.g); }
+    f.g.position.set(x, 0, z); f.g.rotation.y = -Math.PI/2;
+    f.g.visible = conduz !== id && !(estacionado && estacionado.tipo === id) && Math.hypot(x - eu.position.x, z - eu.position.z) < 110;
+  }
+  for (const id in frota) if (!quero[id]){ cena.remove(frota[id].g); delete frota[id]; }
+}
+function pertoFrota(){
+  if (!eu || conduz) return null;
+  let melhor = null, d = 3.6;
+  for (const id in frota){
+    const f = frota[id], q = f.g.position, dd = Math.hypot(eu.position.x - q.x, eu.position.z - q.z);
+    if (f.g.visible && dd < d){ d = dd; melhor = id; }
+  }
+  return melhor;
+}
+const entrarAntes = $('conduzir').onclick;
+$('conduzir').onclick = ev => {
+  const id = !conduz && pertoFrota();
+  if (id && !(estacionado && Math.hypot(eu.position.x - estacionado.g.position.x, eu.position.z - estacionado.g.position.z) < 3.5)){
+    const q = frota[id].g.position;
+    deixar(id, q.x, q.z, -Math.PI/2); frota[id].g.visible = false;
+  }
+  entrarAntes(ev);
+};
+// fumo do escape
+const fumos = Array.from({length:36}, () => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 5), new THREE.MeshBasicMaterial({color:'#b9bdc4', transparent:true, opacity:0, depthWrite:false}));
+  m.visible = false; cena.add(m); return {m, vida:0};
+});
+let proximo = 0, sai = 0, rapidez = 0;
+function fumo(dt){
+  const v = conduz && VEICULOS[conduz];
+  if (v && !v.meio && !v.forma && (sai -= dt) <= 0){
+    const forte = Math.abs(velocidade) > rapidez + 0.05;
+    sai = forte ? 0.05 : 0.18;
+    const f = fumos[proximo++ % fumos.length], r = eu.rotation.y, atras = (v.l || 1.6)/2 + 0.4;
+    f.vida = 1; f.m.visible = true;
+    f.m.position.set(eu.position.x - Math.sin(r)*atras, 0.4, eu.position.z - Math.cos(r)*atras);
+  }
+  rapidez = Math.abs(velocidade);
+  for (const f of fumos){
+    if (f.vida <= 0) continue;
+    f.vida -= dt*1.4; f.m.position.y += dt*0.6;
+    f.m.scale.setScalar(1 + (1 - f.vida)*2.5); if (f.m.material) f.m.material.opacity = Math.max(0, f.vida)*0.4;
+    if (f.vida <= 0) f.m.visible = false;
+  }
+}
+// ao entrar no jogo, renasce em casa
+let desde = 0, emCasa = false, arruma = 1;
+function fase18(dt){
+  if (!eu || !eco) return;
+  desde += dt;
+  if (!emCasa && desde > 2.5){
+    emCasa = true;
+    const casa = IMOVEIS[casaMinha()];
+    if (!conduz && !corrida){
+      if (presidente){ eu.position.set(95, 0, -78); nota('🏠 Bem-vindo à tua mansão'); }
+      else if (casa){ eu.position.set(casa.x, 0, casa.z + 1.5); nota('🏠 Estás em casa'); }
+    }
+  }
+  if ((arruma += dt) > 0.5){ arruma = 0; arrumarFrota(); }
+  fumo(dt);
+}
+// ---------- FASE 20: amigos ----------
+let segue = '', alvoAmigo = null;
+const nomeAmigo = id => 'ID ' + (ids[id] || '?') + ' · ' + (outros[id].nome || 'jogador');
+function seguirAmigo(id){
+  if (eco && eco.missao) return nota('Acaba primeiro o teu serviço');
+  const q = outros[id] && outros[id].corpo.position;
+  if (!q) return nota('Esse amigo já saiu');
+  segue = id; alvoAmigo = gpsAlvo = {x:q.x, z:q.z};
+  $('janela').style.display = 'none'; aberta = '';
+  nota('📍 A seguir ' + outros[id].nome + '. Segue a seta roxa.');
+}
+setInterval(() => {
+  if (!segue) return;
+  const o = outros[segue];
+  if (!o || gpsAlvo !== alvoAmigo || o.corpo.position.x > 250){ if (gpsAlvo === alvoAmigo) gpsAlvo = null; segue = ''; return; }
+  alvoAmigo.x = o.corpo.position.x; alvoAmigo.z = o.corpo.position.z;
+}, 400);
+async function convidar(){
+  const link = location.origin + location.pathname;
+  try {
+    if (navigator.share) return await navigator.share({title:'YO SEIKI RP', text:'Vem jogar comigo!', url:link});
+    await navigator.clipboard.writeText(link); nota('🔗 Link copiado');
+  } catch (e) { if (e.name !== 'AbortError') nota(link); }
+}
+function dizerOndeEstou(){
+  const onde = eu.position.x > 250 ? 'Em casa' : zonaDe(eu.position.x, eu.position.z);
+  push(ref(db, 'chat'), {uid, nome:String($('nome').value || 'Visitante').slice(0, 12), texto:'📍 Estou em: ' + onde, p:partido}).then(() => nota('Enviado no chat'), erro);
+  $('janela').style.display = 'none'; aberta = '';
+}
+function janelaAmigos(){
+  if (aberta !== 'amigos') return false;
+  if (partida){
+    $('titulo').textContent = '🙈 Escondidas';
+    linha('🛑', partida.procuro ? 'Acabar o jogo' : 'O jogo está a decorrer', partida.procuro ? 'Acabar' : null, () => { acabarPartida('Jogo terminado'); $('janela').style.display = 'none'; aberta = ''; });
+    return true;
+  }
+  const lista = Object.keys(outros);
+  $('titulo').textContent = '👥 Online: ' + (lista.length + 1);
+  if (!lista.length) linha('🕒', 'Ainda não há amigos online.');
+  for (const id of lista){
+    const q = outros[id].corpo.position, casa = q.x > 250;
+    linha('🧍', nomeAmigo(id) + ' · ' + (casa ? 'dentro de casa' : zonaDe(q.x, q.z) + ', ' + Math.round(Math.hypot(q.x - eu.position.x, q.z - eu.position.z)) + ' m'), 'Seguir', () => seguirAmigo(id), casa);
+  }
+  linha('🙈', 'Escondidas: eu procuro, os outros escondem-se', 'Começar', comecarEscondidas, !lista.length);
+  linha('📍', 'Dizer no chat onde estou', 'Enviar', dizerOndeEstou);
+  linha('🔗', 'Convidar um amigo', 'Convidar', convidar);
+  return true;
+}
+const janelaAntesAmigos = janelaVida;
+janelaVida = () => janelaAmigos() || janelaAntesAmigos();
+const botaoAmigos = document.createElement('button');
+botaoAmigos.id = 'abrirAmigos'; botaoAmigos.textContent = '👥';
+botaoAmigos.onclick = () => abrir('amigos');
+$('topo').insertBefore(botaoAmigos, $('abrirMochila'));
+
+// ---------- FASE 21: escondidas ----------
+let minhaPartida = '', partida = null, fimVisto = '';
+const RAIO = 100, ESCONDER = 30, PROCURAR = 180;
+const tapa = document.createElement('div'), hudEsc = document.createElement('div');
+tapa.id = 'tapa'; hudEsc.id = 'hudEsc';
+tapa.style.cssText = 'position:fixed;inset:0;z-index:55;background:#000;color:#fff;display:none;align-items:center;justify-content:center;text-align:center;font:bold 30px sans-serif;white-space:pre';
+hudEsc.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:56;background:#000c;color:#ffe14d;border-radius:12px;padding:6px 12px;font:bold 15px sans-serif;white-space:nowrap;display:none;pointer-events:none';
+$('jogo').append(tapa, hudEsc);
+function comecarEscondidas(){
+  $('janela').style.display = 'none'; aberta = '';
+  if (Object.values(outros).some(o => o.alvo && o.alvo.jg)) return nota('Já há um jogo a decorrer');
+  if (eu.position.x > 250 || conduz) return nota('Sai da casa e do carro primeiro');
+  segue = '';
+  partida = {procuro:true, inicio:Date.now(), x:eu.position.x, z:eu.position.z, achados:new Set()};
+}
+function mostrarNomes(id, sim){
+  const o = outros[id];
+  if (o) o.corpo.children.forEach(c => { if (c.isSprite) c.visible = sim; });
+}
+function acabarPartida(texto){
+  for (const id in outros) mostrarNomes(id, true);
+  partida = null; minhaPartida = ''; tapa.style.display = hudEsc.style.display = 'none';
+  nota(texto);
+}
+function prender(p){
+  const dx = eu.position.x - p.x, dz = eu.position.z - p.z, d = Math.hypot(dx, dz);
+  if (d > RAIO){ eu.position.x = p.x + dx/d*RAIO; eu.position.z = p.z + dz/d*RAIO; velocidade = 0; nota('🚧 Fim da área do jogo'); }
+}
+function escondidas(){
+  if (!eu || expulso) return;
+  if (partida && partida.procuro){
+    const s = (Date.now() - partida.inicio)/1000, esconder = s < ESCONDER;
+    const resta = Math.ceil(esconder ? ESCONDER - s : ESCONDER + PROCURAR - s);
+    const ids2 = Object.keys(outros);
+    if (esconder){ eu.position.x = partida.x; eu.position.z = partida.z; }
+    else { prender(partida);
+      for (const id of ids2){ const q = outros[id].corpo.position;
+        if (!partida.achados.has(id) && Math.hypot(q.x - eu.position.x, q.z - eu.position.z) < 3.5){ partida.achados.add(id); sons([660, 880, 1320]); nota('👀 Encontraste ' + outros[id].nome + '!'); } } }
+    for (const id of ids2) mostrarNomes(id, partida.achados.has(id));
+    tapa.style.display = esconder ? 'flex' : 'none';
+    tapa.textContent = 'Não espreites! 🙈\nEsconderem-se: ' + resta;
+    const n = ids2.filter(id => partida.achados.has(id)).length;
+    hudEsc.style.display = 'block';
+    hudEsc.textContent = (esconder ? '🙈 A contar ' : '🔎 Procura! ') + resta + ' s · achados ' + n + '/' + ids2.length;
+    minhaPartida = [esconder ? 'e' : 'p', resta, partida.x.toFixed(1), partida.z.toFixed(1), [...partida.achados].join('.'), partida.inicio].join(',');
+    if (!ids2.length) return acabarPartida('Ficaste sem jogadores');
+    if (!esconder && n === ids2.length) return terminar('g', '🏆 Encontraste todos!');
+    if (!esconder && resta <= 0) return terminar('t', '⏰ Acabou o tempo. Os escondidos ganharam!');
+    return;
+  }
+  const chefe = Object.values(outros).find(o => o.alvo && o.alvo.jg);
+  if (!chefe){ if (partida) acabarPartida('O jogo terminou'); return; }
+  const [fase, resta, x, z, achados, num] = String(chefe.alvo.jg).split(',');
+  if (fase === 'g' || fase === 't'){
+    if (partida && fimVisto !== num){ fimVisto = num; acabarPartida(fase === 'g' ? '🏁 ' + chefe.nome + ' encontrou todos!' : '🏆 Acabou o tempo. Os escondidos ganharam!'); }
+    return;
+  }
+  if (!partida){
+    partida = {procuro:false, achado:false, achados:new Set()};
+    fimVisto = ''; segue = ''; gpsAlvo = null;
+    if (eu.position.x > 250) eu.position.set(+x, 0, +z);
+    nota('🙈 ' + chefe.nome + ' vai procurar. Esconde-te!');
+  }
+  if (eu.position.x > 250) eu.position.set(+x, 0, +z);
+  prender({x:+x, z:+z});
+  if (!partida.achado && String(achados).split('.').includes(uid)){ partida.achado = true; sons([300, 200]); nota('👀 Foste encontrado!'); }
+  hudEsc.style.display = 'block';
+  hudEsc.textContent = (partida.achado ? '👀 Encontrado · ' : fase === 'e' ? '🙈 Esconde-te! ' : '🤫 Não te deixes ver ') + resta + ' s';
+}
+function terminar(fase, texto){
+  const fim = [fase, 0, partida.x.toFixed(1), partida.z.toFixed(1), '', partida.inicio].join(',');
+  acabarPartida(texto); minhaPartida = fim;
+  setTimeout(() => { if (minhaPartida === fim) minhaPartida = ''; }, 3000);
+}
+setInterval(escondidas, 30);
+
 // ---------- início ----------
 const relogio = new THREE.Clock();
 function ciclo(){
@@ -3037,6 +3301,7 @@ function ciclo(){
   fase6(dt);
   fase16(dt);
   fase17(dt);
+  fase18(dt);
   render.render(cena, camara);
 }
 addEventListener('resize', () => {
