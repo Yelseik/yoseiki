@@ -1344,6 +1344,7 @@ const acaso = () => (semente = (semente*16807) % 2147483647) / 2147483647;
 const um = l => l[Math.floor(acaso()*l.length)];
 const zonas = [], mapaPredios = [];
 function zonaDe(x, z){
+  if (Math.abs(x + 420) < 45 && Math.abs(z + 420) < 45) return 'Parque das Escondidas';
   if (x < -130 && x > -188 && z > 0 && z < 130) return 'Morro do Samba';
   if (x < -130 && x > -188 && z > -130 && z <= 0) return 'Aeroporto';
   if (x > 250) return 'Em casa';
@@ -2173,6 +2174,7 @@ async function comprarBem(id){
 
 // mundo: onde se pode andar
 function livre(x, z, meio){
+  if (!meio && Math.abs(x - PQ.x) < 40 && Math.abs(z - PQ.z) < 40) return true;
   if (x > 250) return x < 305.4 && x > 294.6 && Math.abs(z) < 5;
   if (meio === 'ar') return x > -800 && x < 240 && z > -850 && z < 420;
   if (meio === 'agua') return Math.abs(x) < 185 && z > 188 && z < 420;
@@ -3203,6 +3205,9 @@ function janelaAmigos(){
     linha('🧍', nomeAmigo(id) + ' · ' + (casa ? 'dentro de casa' : zonaDe(q.x, q.z) + ', ' + Math.round(Math.hypot(q.x - eu.position.x, q.z - eu.position.z)) + ' m'), 'Seguir', () => seguirAmigo(id), casa);
   }
   linha('🙈', 'Escondidas: eu procuro, os outros escondem-se', 'Começar', comecarEscondidas, !lista.length);
+  if (noParque()) linha('🏙️', 'Voltar para Luanda', 'Voltar', () => { sairParque(); $('janela').style.display = 'none'; aberta = ''; });
+  else linha('🌳', 'Parque das Escondidas', 'Ir', () => { irParque(); $('janela').style.display = 'none'; aberta = ''; });
+  linha('⭐', 'Caça às estrelas: ' + achadas.size + ' de ' + estrelas.length, 'Dica', dicaEstrela, achadas.size === estrelas.length);
   linha('📍', 'Dizer no chat onde estou', 'Enviar', dizerOndeEstou);
   linha('🔗', 'Convidar um amigo', 'Convidar', convidar);
   return true;
@@ -3227,6 +3232,7 @@ function comecarEscondidas(){
   if (Object.values(outros).some(o => o.alvo && o.alvo.jg)) return nota('Já há um jogo a decorrer');
   if (eu.position.x > 250 || conduz) return nota('Sai da casa e do carro primeiro');
   segue = '';
+  irParque();
   partida = {procuro:true, inicio:Date.now(), x:eu.position.x, z:eu.position.z, achados:new Set()};
 }
 function mostrarNomes(id, sim){
@@ -3274,6 +3280,7 @@ function escondidas(){
   if (!partida){
     partida = {procuro:false, achado:false, achados:new Set()};
     fimVisto = ''; segue = ''; gpsAlvo = null;
+    irParque();
     if (eu.position.x > 250) eu.position.set(+x, 0, +z);
     nota('🙈 ' + chefe.nome + ' vai procurar. Esconde-te!');
   }
@@ -3289,6 +3296,73 @@ function terminar(fase, texto){
   setTimeout(() => { if (minhaPartida === fim) minhaPartida = ''; }, 3000);
 }
 setInterval(escondidas, 30);
+
+// ---------- FASE 22: Parque das Escondidas e estrelas ----------
+var PQ = {x:-420, z:-420};
+{
+  const g = regiao(PQ.x, PQ.z);
+  const cx = (l, a, p, cor, x, y, z) => junta(g, l, a, p, cor, PQ.x + x, y, PQ.z + z);
+  const muro = (l, p, x, z, a, cor) => { cx(l, a, p, cor, x, a/2, z); paredes.push({x:PQ.x + x, z:PQ.z + z, l, p}); };
+  cx(90, 0.2, 90, '#5d8f45', 0, -0.11, 0);
+  for (const d of [-40.5, 40.5]){ muro(82, 1, 0, d, 4, '#c9b08a'); muro(1, 82, d, 0, 4, '#c9b08a'); }
+  // casinhas com porta aberta
+  for (const [x, z, cor] of [[-27,-27,'#c97b63'], [27,-27,'#7fa7c9'], [-27,27,'#d9a441'], [27,27,'#9bbf9b']]){
+    muro(10, 0.4, x, z - 4, 3.6, cor); muro(0.4, 8, x - 5, z, 3.6, cor); muro(0.4, 8, x + 5, z, 3.6, cor);
+    muro(3.4, 0.4, x - 3.3, z + 4, 3.6, cor); muro(3.4, 0.4, x + 3.3, z + 4, 3.6, cor);
+  }
+  // labirinto, contentores e caixas
+  for (const [l, p, x, z] of [[14,0.6,-10,-18], [0.6,12,-3,-12], [14,0.6,12,-12], [0.6,14,20,2], [12,0.6,12,18], [0.6,12,3,12], [14,0.6,-12,12], [0.6,14,-20,-2]]) muro(l, p, x, z, 3.2, '#2f6b35');
+  for (const [x, z, cor] of [[-33,-6,'#c0392b'], [-33,6,'#2874a6'], [33,-6,'#1e8449'], [33,6,'#b9770e'], [-6,-33,'#8e44ad'], [8,33,'#c0392b']]) muro(6, 3, x, z, 3, cor);
+  for (const [x, z] of [[-6,-4], [7,5], [-9,27], [10,-28], [-35,18], [35,-18], [18,-34], [-18,34]]) muro(2, 2, x, z, 2, '#8a5a32');
+  // moitas: dá para entrar e ficar escondido
+  for (const [x, z] of [[-14,-33], [14,-22], [-34,-34], [34,34], [-12,3], [13,-3], [-24,14], [25,-14], [0,22], [0,-24], [34,-34], [-34,34]]){
+    cx(3.2, 2.6, 3.2, '#2e8b3d', x, 1.3, z); cx(2.2, 1, 2.2, '#48b356', x, 3, z);
+  }
+  lotes(g.itens, g, false);
+  const t = texto('PARQUE DAS ESCONDIDAS', true); t.position.set(PQ.x, 9, PQ.z - 40); t.scale.set(30, 3.8, 1); g.add(t);
+}
+let antesParque = {x:0, z:5};
+const noParque = () => Math.abs(eu.position.x - PQ.x) < 45 && Math.abs(eu.position.z - PQ.z) < 45;
+function irParque(){
+  if (noParque()) return;
+  if (conduz){ montar(boneco, ''); conduz = ''; velocidade = 0; }
+  if (escolta) alternarEscolta();
+  antesParque = eu.position.x > 250 ? {x:0, z:5} : {x:eu.position.x, z:eu.position.z};
+  gpsAlvo = null;
+  eu.position.set(PQ.x + Math.random()*4 - 2, 0, PQ.z + Math.random()*4 - 2);
+  nota('🌳 Parque das Escondidas');
+}
+function sairParque(){
+  if (partida) return nota('Acaba primeiro o jogo');
+  eu.position.set(antesParque.x, 0, antesParque.z);
+}
+// estrelas escondidas por Luanda (cada jogador apanha as suas)
+const estrelas = [[-130,-95],[-60,-150],[0,-165],[60,-150],[130,-95],[180,-30],[130,35],[180,100],[95,130],[30,130],[-30,130],[-95,130],[-130,60],[-180,30],[-180,-95],[-95,0],[60,95],[-60,-30],[0,180],[95,60]].map(([x, z]) => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.7, 6, 4), new THREE.MeshBasicMaterial({color:'#ffe14d', toneMapped:false}));
+  m.position.set(x, 1.6, z); cena.add(m); return {m, x, z};
+});
+const achadas = new Set(String(lembra('estrelas') || '').split(',').filter(Boolean).map(Number));
+function dicaEstrela(){
+  let melhor = null;
+  estrelas.forEach((e, i) => { if (!achadas.has(i) && (!melhor || Math.hypot(e.x - eu.position.x, e.z - eu.position.z) < Math.hypot(melhor.x - eu.position.x, melhor.z - eu.position.z))) melhor = e; });
+  if (!melhor) return;
+  if (noParque()) sairParque();
+  irPara(melhor);
+}
+setInterval(() => {
+  if (!eu || expulso) return;
+  estrelas.forEach((e, i) => {
+    e.m.visible = !achadas.has(i) && Math.hypot(e.x - eu.position.x, e.z - eu.position.z) < 120;
+    if (!e.m.visible) return;
+    e.m.rotation.y += 0.15; e.m.position.y = 1.6 + Math.sin(Date.now()/300 + i)*0.3;
+    if (Math.hypot(e.x - eu.position.x, e.z - eu.position.z) < (conduz ? 4 : 2.2)){
+      achadas.add(i); lembra('estrelas', [...achadas].join(',')); e.m.visible = false; sons([784, 1046, 1318]);
+      const tudo = achadas.size === estrelas.length;
+      nota(tudo ? '🏆 Apanhaste todas as estrelas!' : '⭐ Estrela ' + achadas.size + ' de ' + estrelas.length);
+      if (tudo || achadas.size % 5 === 0) push(ref(db, 'chat'), {uid, nome:String($('nome').value || 'Visitante').slice(0, 12), texto:'⭐ Já apanhei ' + achadas.size + ' estrelas!', p:partido}).catch(() => {});
+    }
+  });
+}, 60);
 
 // ---------- início ----------
 const relogio = new THREE.Clock();
